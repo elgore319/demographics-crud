@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demographics CRUD</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 2em; }
+    form, table { margin-bottom: 2em; }
+    label { display: block; margin-top: 1em; margin-bottom: 0.5em; }
+    input, select {
+      width: 200px;
+      padding: 0.3em;
+      margin-bottom: 0.7em;
+      display: block;
+    }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ccc; padding: 0.5em; text-align: left; }
+    th { background: #f0f0f0; }
+    button { margin-right: 0.5em; }
+  </style>
+</head>
+<body>
+  <h1>Demographics Form</h1>
+  <form id="demographics-form">
+    <input type="hidden" id="id" />
+    <label>First Name: <input type="text" id="firstName" required></label>
+    <label>Last Name: <input type="text" id="lastName" required></label>
+    <label>Age: <input type="number" id="age" required></label>
+    <label>Email: <input type="email" id="email" required></label>
+    <label>Gender:
+      <select id="gender" required>
+        <option value="">Select</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+        <option value="Other">Other</option>
+      </select>
+    </label>
+    <label>City: <input type="text" id="city" required></label>
+    <button type="submit">Submit</button>
+    <button type="button" id="reset-btn">Reset</button>
+  </form>
+
+  <h2>Demographics List</h2>
+  <table id="demographics-table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>First Name</th>
+        <th>Last Name</th>
+        <th>Age</th>
+        <th>Email</th>
+        <th>Gender</th>
+        <th>City</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    const form = document.getElementById('demographics-form');
+    const tableBody = document.querySelector('#demographics-table tbody');
+    const resetBtn = document.getElementById('reset-btn');
+
+    function fetchDemographics() {
+      fetch('/api/demographics')
+        .then(res => res.json())
+        .then(data => {
+          tableBody.innerHTML = '';
+          data.forEach(row => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${row.id}</td>
+              <td>${row.firstName}</td>
+              <td>${row.lastName}</td>
+              <td>${row.age}</td>
+              <td>${row.email}</td>
+              <td>${row.gender}</td>
+              <td>${row.city}</td>
+              <td>
+                <button onclick="editRow(${row.id})">Edit</button>
+                <button onclick="deleteRow(${row.id})">Delete</button>
+              </td>
+            `;
+            tableBody.appendChild(tr);
+          });
+        });
+    }
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const id = document.getElementById('id').value;
+      const firstName = document.getElementById('firstName').value.trim();
+      const lastName = document.getElementById('lastName').value.trim();
+      const age = document.getElementById('age').value;
+      const email = document.getElementById('email').value.trim();
+      const gender = document.getElementById('gender').value;
+      const city = document.getElementById('city').value.trim();
+
+      // Client-side validation
+      if (!firstName || !lastName || !age || !email || !gender || !city) {
+        alert('Please fill in all fields.');
+        return;
+      }
+      if (isNaN(age) || Number(age) <= 0) {
+        alert('Age must be a positive number.');
+        return;
+      }
+      // Simple email regex
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailPattern.test(email)) {
+        alert('Please enter a valid email address.');
+        return;
+      }
+
+      const demographic = { firstName, lastName, age, email, gender, city };
+
+      if (id) {
+        fetch(`/api/demographics/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(demographic)
+        })
+        .then(res => res.json())
+        .then(() => {
+          form.reset();
+          document.getElementById('id').value = '';
+          fetchDemographics();
+        });
+      } else {
+        fetch('/api/demographics', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(demographic)
+        })
+        .then(res => res.json())
+        .then(() => {
+          form.reset();
+          fetchDemographics();
+        });
+      }
+    });
+
+    function editRow(id) {
+      fetch(`/api/demographics`)
+        .then(res => res.json())
+        .then(data => {
+          const row = data.find(r => r.id === id);
+          if (row) {
+            document.getElementById('id').value = row.id;
+            document.getElementById('firstName').value = row.firstName;
+            document.getElementById('lastName').value = row.lastName;
+            document.getElementById('age').value = row.age;
+            document.getElementById('email').value = row.email;
+            document.getElementById('gender').value = row.gender;
+            document.getElementById('city').value = row.city;
+          }
+        });
+    }
+
+    function deleteRow(id) {
+      if (confirm('Are you sure you want to delete this record?')) {
+        fetch(`/api/demographics/${id}`, { method: 'DELETE' })
+          .then(res => res.json())
+          .then(() => fetchDemographics());
+      }
+    }
+
+    resetBtn.addEventListener('click', function() {
+      form.reset();
+      document.getElementById('id').value = '';
+    });
+
+    // Initial fetch
+    fetchDemographics();
+  </script>
+</body>
+</html>
